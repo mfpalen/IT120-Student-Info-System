@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <div class="row spread">
+    <h2 style="margin:0">Students <small style="color:#6b7280">({{ total }} total)</small></h2>
+    <a class="btn btn-primary" href="{{ url_for('create') }}">+ Add Student</a>
+  </div>
+  <form class="row" method="get" style="margin-bottom:16px">
+    <input name="q" value="{{ search }}" placeholder="Search by student no., name or course" style="flex:1">
+    <button class="btn" type="submit">Search</button>
+    {% if search %}<a class="btn" href="{{ url_for('index') }}">Clear</a>{% endif %}
+  </form>
+  {% if students %}
+  <table>
+    <tr><th>Student No.</th><th>Name</th><th>Course</th><th>Year</th><th>Email</th><th></th></tr>
+    {% for s in students %}
+    <tr>
+      <td>{{ s.student_no }}</td>
+      <td><a href="{{ url_for('view', student_id=s.id) }}">{{ s.last_name }}, {{ s.first_name }}</a></td>
+      <td>{{ s.course }}</td>
+      <td>{{ s.year_level }}</td>
+      <td>{{ s.email }}</td>
+      <td class="row">
+        <a class="btn" href="{{ url_for('edit', student_id=s.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('delete', student_id=s.id) }}" onsubmit="return confirm('Delete {{ s.full_name }}?')">
+          <button class="btn btn-danger" type="submit">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>No students found.</p>
+  {% endif %}
+</div>
+{% endblock %}

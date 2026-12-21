@@ -1,0 +1,40 @@
+# Two services: "web" (Flask app) and "db" (PostgreSQL)
+# Browser -> localhost:${WEB_PORT} -> web:5000 -> db:5432 (Compose network)
+
+services:
+  web:
+    build: .                       # build the image from ./Dockerfile
+    image: student-info-system:1.0
+    container_name: sis_web
+    ports:
+      - "${WEB_PORT:-8080}:5000"   # host port : container port
+    env_file: .env                 # DB credentials + SECRET_KEY (not in Git)
+    environment:
+      DB_HOST: db                  # the service name works as a hostname
+      DB_PORT: 5432
+    depends_on:
+      db:
+        condition: service_healthy # wait until PostgreSQL is ready
+    restart: unless-stopped
+    networks: [sis_net]
+
+  db:
+    image: postgres:16-alpine
+    container_name: sis_db
+    env_file: .env                 # POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD
+    volumes:
+      - pgdata:/var/lib/postgresql/data                         # named volume: data survives restarts
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro   # bind mount: creates table + sample data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    networks: [sis_net]
+
+volumes:
+  pgdata:
+
+networks:
+  sis_net:

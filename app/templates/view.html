@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2 style="margin-top:0">{{ student.full_name }}</h2>
+  <dl>
+    <dt>Student No.</dt><dd>{{ student.student_no }}</dd>
+    <dt>Email</dt><dd>{{ student.email }}</dd>
+    <dt>Course</dt><dd>{{ student.course }}</dd>
+    <dt>Year Level</dt><dd>{{ student.year_level }}</dd>
+  </dl>
+  <div class="row" style="margin-top:16px">
+    <a class="btn btn-primary" href="{{ url_for('edit', student_id=student.id) }}">Edit</a>
+    <a class="btn" href="{{ url_for('index') }}">Back to list</a>
+  </div>
+</div>
+{% endblock %}

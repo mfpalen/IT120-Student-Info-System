@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IT 120 Final Project – Student Information System (Dockerized)</title>
+<style>
+  @page { size: A4; margin: 20mm 18mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #111; }
+  h1 { font-size: 20pt; margin: 0 0 4px; }
+  h2 { font-size: 14pt; border-bottom: 2px solid #14532d; padding-bottom: 3px; margin-top: 26px; page-break-after: avoid; }
+  h3 { font-size: 12pt; margin: 16px 0 4px; page-break-after: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 10pt; page-break-inside: avoid; }
+  th, td { border: 1px solid #999; padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: #e8f0ea; }
+  pre { background: #f5f5f5; border: 1px solid #ddd; padding: 8px 10px; font-size: 8.6pt; line-height: 1.35; white-space: pre-wrap; page-break-inside: avoid; }
+  code { font-family: Consolas, monospace; font-size: 9.5pt; }
+  .cover { text-align: center; padding-top: 70px; page-break-after: always; }
+  .cover p { margin: 4px 0; }
+  .shot { border: 2px dashed #999; color: #666; padding: 26px; text-align: center; margin: 8px 0; page-break-inside: avoid; }
+  figure { margin: 10px 0; text-align: center; page-break-inside: avoid; }
+  figcaption { font-size: 9.5pt; color: #444; }
+  .pb { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <p>Caraga State University<br>College of Computing and Information Sciences</p>
+  <p style="margin-top:40px">IT 120 – Integrative Programming and Technologies 2<br>Final Project, 1st Semester 2026–2027</p>
+  <h1 style="margin-top:50px">Dockerized Student Information System</h1>
+  <p>Containerization and Deployment of a Web-Based System Using Docker</p>
+  <p style="margin-top:50px"><b>Group Members</b></p>
+  <p>[Member 1 Name]</p><p>[Member 2 Name]</p><p>[Member 3 Name]</p>
+  <p style="margin-top:40px">Submitted to: [Instructor Name]<br>Date: [Submission Date]</p>
+  <p style="margin-top:30px">GitHub: [repository link]<br>YouTube demo: [video link]</p>
+</div>
+
+<h2>1. System Overview</h2>
+<p>The <b>Student Information System (SIS)</b> is a web application for managing student records. Users can
+register a new student, view the list of students, search by student number, name or course, open a student's
+profile, edit it, and delete it. The project uses <b>Option 2: Develop a New System</b>.</p>
+<table>
+  <tr><th>Feature</th><th>Description</th></tr>
+  <tr><td>Create</td><td>Register a student (student no., name, email, course, year level).</td></tr>
+  <tr><td>Read</td><td>List all students and view one student's profile.</td></tr>
+  <tr><td>Search</td><td>Filter by student number, first/last name or course.</td></tr>
+  <tr><td>Update</td><td>Edit an existing student record.</td></tr>
+  <tr><td>Delete</td><td>Remove a student record (with confirmation).</td></tr>
+  <tr><td>Validation</td><td>Duplicate student numbers and emails are rejected with a message.</td></tr>
+  <tr><td>Health check</td><td><code>/health</code> returns JSON showing the app can reach the database.</td></tr>
+</table>
+
+<h2>2. Technologies Used</h2>
+<table>
+  <tr><th>Technology</th><th>Role</th></tr>
+  <tr><td>Python 3.12 + Flask 3.1</td><td>Web framework (routes, templates)</td></tr>
+  <tr><td>Jinja2 / HTML / CSS</td><td>User interface</td></tr>
+  <tr><td>PostgreSQL 16 (Alpine)</td><td>Relational database</td></tr>
+  <tr><td>psycopg2</td><td>PostgreSQL driver for Python</td></tr>
+  <tr><td>Gunicorn</td><td>Production WSGI web server inside the container</td></tr>
+  <tr><td>Docker Engine / Docker Desktop</td><td>Builds images and runs containers</td></tr>
+  <tr><td>Docker Compose v2</td><td>Defines and runs the two-service application</td></tr>
+  <tr><td>Git / GitHub</td><td>Version control and repository hosting</td></tr>
+</table>
+
+<h2>3. Containerization and Docker Concepts</h2>
+<h3>3.1 Containerization vs. Virtual Machines</h3>
+<p>A <b>virtual machine</b> emulates a full computer: each VM runs its own complete guest operating system on top of a
+hypervisor, so it is large (gigabytes) and slow to start (minutes). A <b>container</b> packages only the application
+and its dependencies and shares the host's operating-system kernel. Containers are small (megabytes), start in seconds,
+and run the same way on any machine with Docker, which removes the "it works on my machine" problem.</p>
+<table>
+  <tr><th></th><th>Virtual Machine</th><th>Container</th></tr>
+  <tr><td>Isolation</td><td>Full guest OS per VM</td><td>Process-level, shared host kernel</td></tr>
+  <tr><td>Size</td><td>GBs</td><td>MBs</td></tr>
+  <tr><td>Startup</td><td>Minutes</td><td>Seconds</td></tr>
+  <tr><td>Portability</td><td>Hypervisor-specific images</td><td>Same image runs anywhere Docker runs</td></tr>
+</table>
+
+<h3>3.2 Docker Architecture</h3>
+<ul>
+  <li><b>Docker Client</b> – the <code>docker</code> CLI we type commands into. It sends requests to the daemon.</li>
+  <li><b>Docker Daemon (dockerd)</b> – background service that builds images and creates/runs containers.</li>
+  <li><b>Docker Engine</b> – the client + daemon + REST API together.</li>
+  <li><b>Image</b> – a read-only template built from a Dockerfile (e.g. <code>student-info-system:1.0</code>).</li>
+  <li><b>Container</b> – a running instance of an image (e.g. <code>sis_web</code>, <code>sis_db</code>).</li>
+  <li><b>Registry</b> – a store of images such as Docker Hub, where <code>python:3.12-slim</code> and <code>postgres:16-alpine</code> are pulled from.</li>
+</ul>
+
+<h3>3.3 Docker in DevOps, CI/CD and Microservices</h3>
+<p>Because an image contains everything the app needs, the same image moves unchanged from a developer laptop to
+testing and production. CI/CD pipelines (e.g. GitHub Actions) can build the image, run tests inside it and push it to a
+registry automatically. In a microservices design each service (here: web and database) runs in its own container and
+can be updated, scaled or replaced independently.</p>
+
+<h2>4. System and Docker Architecture</h2>
+<figure>
+<svg width="640" height="250" viewBox="0 0 640 250" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="12">
+  <rect x="150" y="10" width="480" height="230" rx="8" fill="#f3f7f4" stroke="#14532d" stroke-dasharray="5 4"/>
+  <text x="160" y="28" fill="#14532d" font-weight="bold">Docker host  ·  Compose network: sis_net</text>
+  <rect x="10" y="95" width="110" height="60" rx="6" fill="#fff" stroke="#333"/>
+  <text x="65" y="120" text-anchor="middle" font-weight="bold">Web Browser</text>
+  <text x="65" y="138" text-anchor="middle">localhost:8080</text>
+  <rect x="190" y="80" width="170" height="90" rx="6" fill="#dcfce7" stroke="#14532d"/>
+  <text x="275" y="102" text-anchor="middle" font-weight="bold">sis_web</text>
+  <text x="275" y="120" text-anchor="middle">Flask + Gunicorn</text>
+  <text x="275" y="136" text-anchor="middle">image: student-info-system:1.0</text>
+  <text x="275" y="152" text-anchor="middle">container port 5000</text>
+  <rect x="430" y="80" width="170" height="90" rx="6" fill="#dbeafe" stroke="#1e3a8a"/>
+  <text x="515" y="102" text-anchor="middle" font-weight="bold">sis_db</text>
+  <text x="515" y="120" text-anchor="middle">PostgreSQL 16</text>
+  <text x="515" y="136" text-anchor="middle">image: postgres:16-alpine</text>
+  <text x="515" y="152" text-anchor="middle">port 5432 (internal only)</text>
+  <rect x="440" y="195" width="150" height="34" rx="17" fill="#fef3c7" stroke="#92400e"/>
+  <text x="515" y="216" text-anchor="middle">volume: pgdata</text>
+  <line x1="120" y1="125" x2="188" y2="125" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+  <text x="154" y="117" text-anchor="middle" font-size="10">8080→5000</text>
+  <line x1="360" y1="125" x2="428" y2="125" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+  <text x="394" y="117" text-anchor="middle" font-size="10">host "db"</text>
+  <line x1="515" y1="170" x2="515" y2="193" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#333"/></marker></defs>
+</svg>
+<figcaption>Figure 1. Web browser → web application container → database container</figcaption>
+</figure>
+<p>The browser reaches the app through the mapped port <b>8080 (host) → 5000 (container)</b>. The web container talks
+to PostgreSQL using the service name <code>db</code> as hostname over the private Compose network; the database port
+is not published to the host. Database files are stored in the named volume <code>pgdata</code>, so data survives when
+containers are removed.</p>
+
+<h2 class="pb">5. Software Design Pattern Implementation</h2>
+
+<h3>5.1 Selected Design Pattern</h3>
+<p><b>Repository Pattern.</b></p>
+
+<h3>5.2 Purpose</h3>
+<p>The Repository pattern places all data-access code (SQL queries, connections, mapping rows to objects) inside a
+dedicated class that behaves like an in-memory collection of objects. The rest of the application asks the repository
+for data (<code>get_all</code>, <code>get</code>, <code>add</code>, <code>update</code>, <code>delete</code>) without
+knowing how or where the data is stored.</p>
+
+<h3>5.3 Reason for Selection</h3>
+<ul>
+  <li>A Student Information System is mostly CRUD operations on student records, exactly what a repository wraps.</li>
+  <li>The app runs with a separate database container; keeping database code in one place makes the boundary between the
+      web container and the database container clear in the source code as well.</li>
+  <li>It lets us swap the storage engine (PostgreSQL vs. in-memory) through an environment variable, which fits the
+      Docker configuration approach of this project.</li>
+</ul>
+
+<h3>5.4 Implementation</h3>
+<table>
+  <tr><th>Component</th><th>File</th><th>Responsibility</th></tr>
+  <tr><td>Entity / Model</td><td><code>app/models.py</code></td><td><code>Student</code> dataclass – plain data, no SQL.</td></tr>
+  <tr><td>Repository interface</td><td><code>app/repositories/student_repository.py</code></td><td><code>StudentRepository</code> abstract class – the contract.</td></tr>
+  <tr><td>Concrete repository</td><td>same file</td><td><code>PostgresStudentRepository</code> – SQL against the PostgreSQL container.</td></tr>
+  <tr><td>Alternative repository</td><td>same file</td><td><code>InMemoryStudentRepository</code> – stores data in a dict (no DB).</td></tr>
+  <tr><td>Client (routes)</td><td><code>app/app.py</code></td><td>Flask routes; call only repository methods, never SQL.</td></tr>
+</table>
+<p>At start-up, <code>build_repository()</code> reads the <code>STORAGE</code> environment variable and creates the
+matching repository. Every route uses the shared <code>repo</code> object.</p>
+
+<h3>5.5 Code Implementation</h3>
+<p><b>(a) The interface</b> – defines what any student store must do:</p>
+<pre><code>class StudentRepository(ABC):
+    @abstractmethod
+    def get_all(self, search: str = "") -> List[Student]: ...
+    @abstractmethod
+    def get(self, student_id: int) -> Optional[Student]: ...
+    @abstractmethod
+    def add(self, student: Student) -> Student: ...
+    @abstractmethod
+    def update(self, student: Student) -> None: ...
+    @abstractmethod
+    def delete(self, student_id: int) -> None: ...
+    @abstractmethod
+    def count(self) -> int: ...</code></pre>
+
+<p><b>(b) PostgreSQL implementation</b> – the only place SQL is written:</p>
+<pre><code>class PostgresStudentRepository(StudentRepository):
+    def __init__(self, dsn: str):
+        self.dsn = dsn
+
+    def add(self, student: Student) -> Student:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO students (student_no, first_name, last_name, email, course, year_level)
+                   VALUES (%s, %s, %s, %s, %s, %s) RETURNING id""",
+                (student.student_no, student.first_name, student.last_name,
+                 student.email, student.course, student.year_level))
+            student.id = cur.fetchone()[0]
+            return student
+
+    def delete(self, student_id: int) -> None:
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute("DELETE FROM students WHERE id = %s", (student_id,))</code></pre>
+<p>Queries use parameter placeholders (<code>%s</code>), which also protects against SQL injection.</p>
+
+<p><b>(c) In-memory implementation</b> – same interface, different storage:</p>
+<pre><code>class InMemoryStudentRepository(StudentRepository):
+    def __init__(self):
+        self._data = {}
+        self._next_id = 1
+
+    def add(self, student: Student) -> Student:
+        student.id = self._next_id
+        self._next_id += 1
+        self._data[student.id] = student
+        return student</code></pre>
+
+<p><b>(d) Choosing the repository from an environment variable</b> (<code>app.py</code>):</p>
+<pre><code>def build_repository() -> StudentRepository:
+    if os.environ.get("STORAGE", "postgres") == "memory":
+        return InMemoryStudentRepository()
+    dsn = (f"host={os.environ.get('DB_HOST', 'db')} port={os.environ.get('DB_PORT', '5432')} "
+           f"dbname={os.environ['POSTGRES_DB']} user={os.environ['POSTGRES_USER']} "
+           f"password={os.environ['POSTGRES_PASSWORD']}")
+    return PostgresStudentRepository(dsn)
+
+repo: StudentRepository = build_repository()</code></pre>
+
+<p><b>(e) Routes use the repository only</b> – no SQL in the controller:</p>
+<pre><code>@app.route("/")
+def index():
+    search = request.args.get("q", "").strip()
+    students = repo.get_all(search)
+    return render_template("index.html", students=students, search=search, total=repo.count())
+
+@app.route("/students/&lt;int:student_id&gt;/delete", methods=["POST"])
+def delete(student_id):
+    repo.delete(student_id)
+    flash("Student deleted.", "success")
+    return redirect(url_for("index"))</code></pre>
+
+<h3>5.6 Architecture / Diagram</h3>
+<figure>
+<svg width="640" height="330" viewBox="0 0 640 330" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial" font-size="11.5">
+  <defs>
+    <marker id="tri" markerWidth="12" markerHeight="12" refX="11" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="#fff" stroke="#333"/></marker>
+    <marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#333"/></marker>
+  </defs>
+  <!-- client -->
+  <rect x="10" y="20" width="170" height="80" fill="#fff" stroke="#333"/>
+  <text x="95" y="38" text-anchor="middle" font-weight="bold">app.py (Flask routes)</text>
+  <line x1="10" y1="45" x2="180" y2="45" stroke="#333"/>
+  <text x="18" y="62">index(), create(), view()</text>
+  <text x="18" y="78">edit(), delete(), health()</text>
+  <text x="18" y="94">build_repository()</text>
+  <!-- interface -->
+  <rect x="235" y="10" width="200" height="120" fill="#fef9c3" stroke="#333"/>
+  <text x="335" y="27" text-anchor="middle" font-style="italic">«interface»</text>
+  <text x="335" y="42" text-anchor="middle" font-weight="bold">StudentRepository</text>
+  <line x1="235" y1="49" x2="435" y2="49" stroke="#333"/>
+  <text x="243" y="65">+ get_all(search): List[Student]</text>
+  <text x="243" y="80">+ get(id): Student</text>
+  <text x="243" y="95">+ add(student): Student</text>
+  <text x="243" y="110">+ update(student) / delete(id)</text>
+  <text x="243" y="125">+ count(): int</text>
+  <!-- model -->
+  <rect x="485" y="20" width="145" height="100" fill="#fff" stroke="#333"/>
+  <text x="557" y="38" text-anchor="middle" font-weight="bold">Student (model)</text>
+  <line x1="485" y1="45" x2="630" y2="45" stroke="#333"/>
+  <text x="493" y="62">id, student_no</text>
+  <text x="493" y="77">first_name, last_name</text>
+  <text x="493" y="92">email, course</text>
+  <text x="493" y="107">year_level</text>
+  <!-- concrete -->
+  <rect x="150" y="190" width="200" height="70" fill="#dcfce7" stroke="#333"/>
+  <text x="250" y="210" text-anchor="middle" font-weight="bold">PostgresStudentRepository</text>
+  <line x1="150" y1="217" x2="350" y2="217" stroke="#333"/>
+  <text x="158" y="234">- dsn</text>
+  <text x="158" y="250">SQL via psycopg2</text>
+  <rect x="400" y="190" width="200" height="70" fill="#e0e7ff" stroke="#333"/>
+  <text x="500" y="210" text-anchor="middle" font-weight="bold">InMemoryStudentRepository</text>
+  <line x1="400" y1="217" x2="600" y2="217" stroke="#333"/>
+  <text x="408" y="234">- _data: dict</text>
+  <text x="408" y="250">STORAGE=memory</text>
+  <!-- db -->
+  <ellipse cx="250" cy="300" rx="80" ry="18" fill="#dbeafe" stroke="#1e3a8a"/>
+  <text x="250" y="304" text-anchor="middle">PostgreSQL (sis_db)</text>
+  <!-- arrows -->
+  <line x1="180" y1="60" x2="233" y2="60" stroke="#333" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="206" y="54" text-anchor="middle" font-size="10">uses</text>
+  <line x1="250" y1="190" x2="310" y2="132" stroke="#333" stroke-dasharray="5 3" marker-end="url(#tri)"/>
+  <line x1="500" y1="190" x2="370" y2="132" stroke="#333" stroke-dasharray="5 3" marker-end="url(#tri)"/>
+  <text x="335" y="165" text-anchor="middle" font-size="10">implements</text>
+  <line x1="435" y1="70" x2="483" y2="70" stroke="#333" stroke-width="1.5" marker-end="url(#arr)"/>
+  <text x="459" y="64" text-anchor="middle" font-size="10">returns</text>
+  <line x1="250" y1="260" x2="250" y2="280" stroke="#333" stroke-width="1.5" marker-end="url(#arr)"/>
+</svg>
+<figcaption>Figure 2. Repository pattern class diagram</figcaption>
+</figure>
+<p><b>Flow of a request:</b> Browser → Flask route in <code>app.py</code> → <code>repo.add()</code> →
+<code>PostgresStudentRepository</code> runs the INSERT → PostgreSQL container stores the row in the
+<code>pgdata</code> volume → route redirects to the list page.</p>
+
+<h3>5.7 Demonstrating the Pattern in the Running Application</h3>
+<p>The page footer shows which repository class is active. With the default configuration it shows
+<b>PostgresStudentRepository</b>. Running the same image with <code>STORAGE=memory</code>:</p>
+<pre><code>docker run -d --name sis_single -p 8001:5000 -e STORAGE=memory student-info-system:1.0</code></pre>
+<p>starts the app with <b>InMemoryStudentRepository</b> and no database – all pages still work, and not a single
+line of route code changed. <code>/health</code> returns
+<code>{"storage": "InMemoryStudentRepository", ...}</code>. This proves the routes depend only on the interface.</p>
+
+<h3>5.8 Benefits and Limitations</h3>
+<table>
+  <tr><th>Benefits</th><th>Limitations</th></tr>
+  <tr><td><b>Separation of concerns</b> – routes handle HTTP, the repository handles data. Each file has one job.</td>
+      <td><b>Extra code</b> – an interface plus implementations is more code than writing SQL directly in routes.</td></tr>
+  <tr><td><b>Maintainability</b> – a change to a table or query is made in one file only.</td>
+      <td><b>Feature mismatch</b> – advanced database features (e.g. full-text search) may not fit a generic interface.</td></tr>
+  <tr><td><b>Flexibility</b> – the storage engine can be swapped (PostgreSQL / in-memory / MySQL) via configuration.</td>
+      <td><b>Possible duplication</b> – each implementation must re-implement every method.</td></tr>
+  <tr><td><b>Testability</b> – the in-memory repository allows testing routes without a database container.</td>
+      <td><b>Overkill for tiny apps</b> – for one or two queries the extra layer adds little value.</td></tr>
+  <tr><td><b>Reusability</b> – other features (reports, APIs) can reuse the same repository.</td><td></td></tr>
+</table>
+
+<h2 class="pb">6. Docker Implementation</h2>
+<h3>6.1 Dockerfile</h3>
+<pre><code>FROM python:3.12-slim                      # small official Python base image
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app                               # working directory inside the container
+COPY app/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt   # dependency layer (cached)
+COPY app/ .                                # application source code
+RUN useradd --create-home appuser
+USER appuser                               # run as non-root for security
+EXPOSE 5000                                # port the app listens on
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "app:app"]</code></pre>
+<p>Requirements are copied and installed before the source code, so rebuilding after a code change reuses the cached
+dependency layer and is fast. <code>.dockerignore</code> keeps <code>.env</code>, Git data and documentation out of the image.</p>
+
+<h3>6.2 Docker Compose (compose.yaml)</h3>
+<pre><code>services:
+  web:
+    build: .
+    image: student-info-system:1.0
+    container_name: sis_web
+    ports:
+      - "${WEB_PORT:-8080}:5000"          # port mapping host:container
+    env_file: .env                        # credentials from .env (not in Git)
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+    depends_on:
+      db:
+        condition: service_healthy        # start web only after DB is ready
+    restart: unless-stopped
+    networks: [sis_net]
+  db:
+    image: postgres:16-alpine
+    container_name: sis_db
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data                        # named volume (persistence)
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro  # bind mount (schema + seed)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+    networks: [sis_net]
+volumes:
+  pgdata:
+networks:
+  sis_net:</code></pre>
+
+<h3>6.3 Configuration Summary</h3>
+<table>
+  <tr><th>Requirement</th><th>How it is met</th></tr>
+  <tr><td>Port mapping</td><td><code>8080:5000</code> – browser uses <code>http://localhost:8080</code>; DB port is internal only.</td></tr>
+  <tr><td>Environment variables</td><td><code>.env</code> holds <code>POSTGRES_DB/USER/PASSWORD</code>, <code>SECRET_KEY</code>, <code>STORAGE</code>, <code>WEB_PORT</code>. Only <code>.env.example</code> (no real secrets) is committed; <code>.env</code> is in <code>.gitignore</code>.</td></tr>
+  <tr><td>Volumes</td><td>Named volume <code>pgdata</code> keeps database files; bind mount <code>db/init.sql</code> creates the table and sample data on first start.</td></tr>
+  <tr><td>Networking</td><td>User-defined network <code>sis_net</code>; web reaches the database by service name <code>db</code>.</td></tr>
+  <tr><td>Multi-container</td><td>Two services: <code>web</code> (Flask) and <code>db</code> (PostgreSQL).</td></tr>
+  <tr><td>Start order</td><td><code>depends_on</code> + <code>healthcheck</code> make the web container wait for a ready database.</td></tr>
+</table>
+
+<h3>6.4 Commands Used</h3>
+<table>
+  <tr><th>Purpose</th><th>Command</th></tr>
+  <tr><td>Versions</td><td><code>docker --version</code>, <code>docker compose version</code></td></tr>
+  <tr><td>Build image</td><td><code>docker build -t student-info-system:1.0 .</code></td></tr>
+  <tr><td>List images</td><td><code>docker images</code></td></tr>
+  <tr><td>Build + run services</td><td><code>docker compose up --build -d</code></td></tr>
+  <tr><td>Show services / containers</td><td><code>docker compose ps</code>, <code>docker ps</code>, <code>docker ps -a</code></td></tr>
+  <tr><td>Logs</td><td><code>docker logs sis_web</code>, <code>docker compose logs</code></td></tr>
+  <tr><td>Inspect</td><td><code>docker inspect sis_web</code>, <code>docker port sis_web</code></td></tr>
+  <tr><td>Stop / start / remove</td><td><code>docker stop sis_web</code>, <code>docker start sis_web</code>, <code>docker rm -f sis_web</code></td></tr>
+  <tr><td>Volumes</td><td><code>docker volume ls</code>, <code>docker volume inspect &lt;project&gt;_pgdata</code></td></tr>
+  <tr><td>Query database</td><td><code>docker exec -it sis_db psql -U sis_user -d sis_db -c "SELECT * FROM students;"</code></td></tr>
+  <tr><td>Stop all</td><td><code>docker compose down</code> (keeps data), <code>docker compose down -v</code> (deletes data)</td></tr>
+</table>
+
+<h2>7. Testing Results</h2>
+<table>
+  <tr><th>#</th><th>Test</th><th>Expected result</th><th>Result</th></tr>
+  <tr><td>1</td><td><code>docker compose up --build -d</code></td><td>Image builds; <code>sis_db</code> healthy, <code>sis_web</code> running</td><td>Passed</td></tr>
+  <tr><td>2</td><td>Open <code>http://localhost:8080</code></td><td>Student list with 3 sample students</td><td>Passed</td></tr>
+  <tr><td>3</td><td>GET <code>/health</code></td><td><code>{"status":"ok","storage":"PostgresStudentRepository","students":3}</code></td><td>Passed</td></tr>
+  <tr><td>4</td><td>Add student 2026-00004</td><td>"Added Ana Garcia." – total becomes 4</td><td>Passed</td></tr>
+  <tr><td>5</td><td>Edit course to BSCS</td><td>Profile shows BSCS</td><td>Passed</td></tr>
+  <tr><td>6</td><td>Search "santos"</td><td>Only Maria Santos listed</td><td>Passed</td></tr>
+  <tr><td>7</td><td>Add duplicate student no.</td><td>Error message, record not saved</td><td>Passed</td></tr>
+  <tr><td>8</td><td><code>docker compose down</code> then <code>up -d</code></td><td>Added student still present (volume persistence)</td><td>Passed</td></tr>
+  <tr><td>9</td><td>Delete student</td><td>Total returns to 3</td><td>Passed</td></tr>
+  <tr><td>10</td><td><code>docker run ... -e STORAGE=memory</code></td><td>App runs with InMemoryStudentRepository, no DB</td><td>Passed</td></tr>
+</table>
+
+<h2 class="pb">8. Screenshots</h2>
+<p>[Replace each box with your screenshot.]</p>
+<div class="shot">Screenshot 1 – <code>docker --version</code> and <code>docker compose version</code></div>
+<div class="shot">Screenshot 2 – <code>docker compose up --build -d</code> (successful image build)</div>
+<div class="shot">Screenshot 3 – <code>docker images</code> showing <code>student-info-system:1.0</code></div>
+<div class="shot">Screenshot 4 – <code>docker ps</code> showing <code>sis_web</code> (0.0.0.0:8080-&gt;5000) and <code>sis_db</code></div>
+<div class="shot">Screenshot 5 – <code>docker volume ls</code> / <code>docker volume inspect</code> showing <code>pgdata</code></div>
+<div class="shot">Screenshot 6 – App in browser at <code>http://localhost:8080</code> (list page, footer shows PostgresStudentRepository)</div>
+<div class="shot">Screenshot 7 – Add / edit student form and success message</div>
+<div class="shot">Screenshot 8 – <code>docker exec ... psql ... SELECT * FROM students;</code> (app ↔ DB communication)</div>
+<div class="shot">Screenshot 9 – <code>docker logs</code>, <code>docker inspect</code>, <code>docker stop/start/rm</code></div>
+<div class="shot">Screenshot 10 – <code>student_repository.py</code> source code in the editor (Repository pattern)</div>
+
+<h2>9. Advantages and Limitations of Docker for this Project</h2>
+<table>
+  <tr><th>Advantages</th><th>Limitations</th></tr>
+  <tr><td>One command (<code>docker compose up</code>) sets up the app and database on any machine.</td>
+      <td>Requires Docker Desktop, which needs virtualization support and uses RAM/disk.</td></tr>
+  <tr><td>Same Python and PostgreSQL versions for every group member – no "works on my machine".</td>
+      <td>Extra learning curve: images, volumes, networks and Compose syntax.</td></tr>
+  <tr><td>Services are isolated; the database is not exposed to the host network.</td>
+      <td>Data lives in a volume; <code>docker compose down -v</code> deletes it, so backups are still needed.</td></tr>
+  <tr><td>Easy to integrate with CI/CD and to deploy to cloud container platforms.</td>
+      <td>Debugging inside containers is less direct than running the app locally.</td></tr>
+</table>
+
+<h2>10. Conclusion</h2>
+<p>The Student Information System was developed with Flask and PostgreSQL and fully containerized with Docker. A
+Dockerfile builds the web image, and Docker Compose runs the web and database services with port mapping, environment
+variables, a persistent named volume and a private network. The Repository pattern separates data access from the web
+routes, which made the code easier to maintain and allowed the storage engine to be swapped through configuration alone.</p>
+
+</body>
+</html>
