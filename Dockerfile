@@ -23,5 +23,6 @@ USER appuser
 # 7. The app listens on port 5000 inside the container
 EXPOSE 5000
 
-# 8. Start the app with Gunicorn (production web server), 2 workers
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "app:app"]
+# 8. Start the app with Gunicorn: 1 worker process with 4 threads, so in-memory
+#    mode (STORAGE=memory) keeps one shared student list
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "app:app"]

@@ -326,7 +326,7 @@ COPY app/ .                                # application source code
 RUN useradd --create-home appuser
 USER appuser                               # run as non-root for security
 EXPOSE 5000                                # port the app listens on
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "app:app"]</code></pre>
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "app:app"]</code></pre>
 <p>Requirements are copied and installed before the source code, so rebuilding after a code change reuses the cached
 dependency layer and is fast. <code>.dockerignore</code> keeps <code>.env</code>, Git data and documentation out of the image.</p>
 
